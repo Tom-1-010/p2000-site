@@ -32,6 +32,18 @@
     return state.incidenten.find((item) => item.id === state.geselecteerd) || null;
   }
 
+  function bewaarFormulier() {
+    const root = $("dispatch-root");
+    const incidentId = root.dataset.incidentId;
+    if (!incidentId) return;
+    const ids = [...root.querySelectorAll("input[name=eenheid]:checked")].map((el) => el.value);
+    const zh = $("zh-select");
+    sim.bewaarConcept(incidentId, ids, zh ? zh.value : null);
+    const incident = state.incidenten.find((item) => item.id === incidentId);
+    const klad = $("kladblok");
+    if (incident && klad) incident.notitie = klad.value;
+  }
+
   function renderStats() {
     const vrij = state.eenheden.filter((unit) => unit.status === "vrij" || unit.status === "post").length;
     const lopend = state.incidenten.filter((item) => item.fase !== "afgesloten").length;
@@ -88,13 +100,16 @@
   }
 
   function renderDispatch() {
+    bewaarFormulier();
     const incident = geselecteerd();
     const root = $("dispatch-root");
     if (!incident) {
       $("selected-label").textContent = "Geen melding gekozen";
+      root.dataset.incidentId = "";
       root.innerHTML = `<p class="hint">Neem een 112-melding aan of kies een lopend incident. Daarna stel je de urgentie vast en geef je eenheden uit.</p>`;
       return;
     }
+    root.dataset.incidentId = incident.id;
     $("selected-label").textContent = `Incident ${incident.nummer}`;
     const vragen = incident.vragen
       .map((vraag, index) => {
@@ -107,11 +122,15 @@
 
     const voorstel = sim.voorstel(incident);
     const adviesIds = voorstel.advies.map((item) => item.unit.id);
+    if (!Array.isArray(incident.conceptEenheden)) {
+      incident.conceptEenheden = adviesIds.slice();
+    }
+    const gekozenIds = incident.conceptEenheden;
     const kanUitgeven = incident.fase === "intake" || incident.fase === "uitgifte";
     const picks = voorstel.lijst
       .slice(0, 10)
       .map((item) => {
-        const checked = adviesIds.includes(item.unit.id) ? "checked" : "";
+        const checked = gekozenIds.includes(item.unit.id) ? "checked" : "";
         const typeLabel = item.unit.type === "micu" ? "MICU" : item.unit.type === "rapid" ? "Rapid responder" : "Ambulance";
         const advies = adviesIds.includes(item.unit.id) ? " · advies" : "";
         return `<label>
@@ -143,7 +162,7 @@
           ${["A0", "A1", "A2", "B"]
             .map(
               (code) =>
-                `<button type="button" class="btn ${incident.urgentie === code ? "primary" : ""}" data-urgentie="${code}">${code}</button>`
+                `<button type="button" class="btn ${incident.urgentie === code ? "primary" : ""}" data-urgentie="${code}" ${incident.fase === "afgesloten" ? "disabled" : ""}>${code}</button>`
             )
             .join("")}
         </div>
@@ -281,6 +300,7 @@
   function kiesOproep(event) {
     const btn = event.target.closest("[data-call]");
     if (!btn) return;
+    bewaarFormulier();
     sim.neemAan(btn.dataset.call);
     toonPanel("uitgifte");
     render();
@@ -289,6 +309,7 @@
   function kiesIncident(event) {
     const btn = event.target.closest("[data-incident]");
     if (!btn) return;
+    bewaarFormulier();
     state.geselecteerd = btn.dataset.incident;
     toonPanel("uitgifte");
     render();
@@ -313,8 +334,11 @@
       return;
     }
     if (event.target.id === "uitgifte-btn") {
-      const ids = [...document.querySelectorAll("input[name=eenheid]:checked")].map((el) => el.value);
-      const zh = $("zh-select") ? $("zh-select").value : incident.ziekenhuisId;
+      bewaarFormulier();
+      const ids = Array.isArray(incident.conceptEenheden)
+        ? incident.conceptEenheden
+        : [...document.querySelectorAll("input[name=eenheid]:checked")].map((el) => el.value);
+      const zh = incident.ziekenhuisId || ($("zh-select") ? $("zh-select").value : incident.ziekenhuisId);
       const result = sim.geefUit(incident.id, ids, zh);
       if (!result.ok) alert(result.reden);
       toonPanel("kaart");
@@ -335,9 +359,16 @@
     }
   });
 
+  $("dispatch-root").addEventListener("change", (event) => {
+    if (event.target.name === "eenheid" || event.target.id === "zh-select") {
+      bewaarFormulier();
+    }
+  });
+
   $("map-root").addEventListener("pointerdown", (event) => {
     const incidentEl = event.target.closest("[data-incident]");
     if (incidentEl) {
+      bewaarFormulier();
       state.geselecteerd = incidentEl.getAttribute("data-incident");
       toonPanel("uitgifte");
       render();

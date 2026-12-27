@@ -147,6 +147,7 @@
         fase: "intake",
         urgentie: null,
         gekozenEenheden: [],
+        conceptEenheden: null,
         ziekenhuisId: dichtstbijzijndeZiekenhuis(oproep).id,
         notitie: "",
         aangenomenOp: state.tijd,
@@ -172,10 +173,19 @@
 
     function zetUrgentie(incidentId, urgentie) {
       const incident = state.incidenten.find((item) => item.id === incidentId);
-      if (!incident) return;
+      if (!incident || incident.fase === "afgesloten") return;
       incident.urgentie = urgentie;
-      incident.fase = "uitgifte";
+      if (incident.fase === "intake" || incident.fase === "uitgifte") {
+        incident.fase = "uitgifte";
+      }
       log(`Incident ${incident.nummer} krijgt urgentie ${urgentie}.`);
+    }
+
+    function bewaarConcept(incidentId, eenheidIds, ziekenhuisId) {
+      const incident = state.incidenten.find((item) => item.id === incidentId);
+      if (!incident || incident.fase === "afgesloten") return;
+      if (Array.isArray(eenheidIds)) incident.conceptEenheden = eenheidIds.slice();
+      if (ziekenhuisId) incident.ziekenhuisId = ziekenhuisId;
     }
 
     function voorstel(incident) {
@@ -206,7 +216,11 @@
 
     function geefUit(incidentId, eenheidIds, ziekenhuisId) {
       const incident = state.incidenten.find((item) => item.id === incidentId);
-      if (!incident || !incident.urgentie) return { ok: false, reden: "Stel eerst de urgentie vast." };
+      if (!incident || incident.fase === "afgesloten") return { ok: false, reden: "Dit incident is gesloten." };
+      if (incident.fase !== "intake" && incident.fase !== "uitgifte") {
+        return { ok: false, reden: "Dit incident is al uitgegeven." };
+      }
+      if (!incident.urgentie) return { ok: false, reden: "Stel eerst de urgentie vast." };
       if (!eenheidIds.length) return { ok: false, reden: "Kies minstens één ambulance." };
       const units = eenheidIds
         .map((id) => state.eenheden.find((unit) => unit.id === id))
@@ -214,6 +228,7 @@
       if (!units.length) return { ok: false, reden: "Geen van de gekozen eenheden is beschikbaar." };
 
       incident.gekozenEenheden = units.map((unit) => unit.id);
+      incident.conceptEenheden = incident.gekozenEenheden.slice();
       incident.ziekenhuisId = ziekenhuisId || incident.ziekenhuisId;
       incident.fase = "onderweg";
       incident.uitgegevenOp = state.tijd;
@@ -266,11 +281,15 @@
       return { ok: true };
     }
 
+    function eenhedenOpIncident(incidentId) {
+      return state.eenheden.filter((unit) => unit.incidentId === incidentId);
+    }
+
     function sluitIncident(incidentId) {
       const incident = state.incidenten.find((item) => item.id === incidentId);
-      if (!incident) return;
-      const nogBezig = state.eenheden.some(
-        (unit) => unit.incidentId === incidentId && unit.status !== "vrij" && unit.status !== "post"
+      if (!incident || incident.fase === "afgesloten") return { ok: false, reden: "Dit incident is al gesloten." };
+      const nogBezig = eenhedenOpIncident(incidentId).some(
+        (unit) => unit.status !== "vrij" && unit.status !== "post"
       );
       if (nogBezig) return { ok: false, reden: "Er zijn nog eenheden aan dit incident gekoppeld." };
       incident.fase = "afgesloten";
@@ -391,9 +410,11 @@
       state.eenheden.forEach((unit) => tickEenheid(unit, dt));
       state.incidenten.forEach((incident) => {
         if (incident.fase === "afgesloten" || incident.fase === "intake" || incident.fase === "uitgifte") return;
-        const gekoppeld = state.eenheden.filter((unit) => incident.gekozenEenheden.includes(unit.id));
-        const klaar = gekoppeld.length && gekoppeld.every((unit) => unit.status === "vrij" || unit.status === "post");
-        if (klaar) incident.fase = "gereed";
+        if (!incident.uitgegevenOp) return;
+        const nogBezig = eenhedenOpIncident(incident.id).some(
+          (unit) => unit.status !== "vrij" && unit.status !== "post"
+        );
+        if (!nogBezig) incident.fase = "gereed";
       });
     }
 
@@ -410,6 +431,7 @@
       neemAan,
       stelVraag,
       zetUrgentie,
+      bewaarConcept,
       voorstel,
       geefUit,
       sluitIncident,
