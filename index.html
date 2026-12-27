@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Oefenmeldkamer voor fictieve ambulance-inzetten in Nederland." />
+    <title>Meldkamer Ambulancezorg</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="start-screen" class="start-screen">
+      <div class="start-card">
+        <p class="eyebrow">Oefenomgeving</p>
+        <h1>Meldkamer Ambulancezorg</h1>
+        <p>
+          Je bent de centralist. Er komen 112-meldingen binnen over fictieve incidenten
+          in Nederlandse steden en dorpen. Beoordeel de urgentie, kies ambulances en
+          volg de inzet op de kaart.
+        </p>
+        <ul>
+          <li>Neem meldingen aan en stel de urgentie vast.</li>
+          <li>Stuur het juiste aantal en type eenheden.</li>
+          <li>Beheer meerdere incidenten tegelijk.</li>
+          <li>Houd dekking in de regio in de gaten.</li>
+        </ul>
+        <p class="fineprint">Geen echte patiëntgegevens. Alle namen en situaties zijn verzonnen.</p>
+        <button type="button" id="start-dienst" class="btn primary">Start dienst</button>
+      </div>
+    </div>
+
+    <div id="app" class="app" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <strong>Meldkamer Ambulancezorg</strong>
+          <span>Landelijke oefendienst</span>
+        </div>
+        <div class="top-stats" id="top-stats"></div>
+        <div class="top-actions">
+          <label class="speed">
+            Tempo
+            <select id="speed-select">
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+          <button type="button" id="pause-btn" class="btn">Pauze</button>
+        </div>
+      </header>
+
+      <nav class="mobile-tabs" aria-label="Meldtafelonderdelen">
+        <button type="button" data-panel="meldingen" class="active">Meldingen</button>
+        <button type="button" data-panel="kaart">Kaart</button>
+        <button type="button" data-panel="uitgifte">Uitgifte</button>
+        <button type="button" data-panel="eenheden">Eenheden</button>
+      </nav>
+
+      <main class="desk">
+        <section class="panel incidents-panel" data-panel="meldingen">
+          <div class="panel-head">
+            <h2>Meldingen</h2>
+            <span id="queue-count" class="badge">0 wachtend</span>
+          </div>
+          <div class="subhead">Openstaande oproepen</div>
+          <div id="call-list" class="list"></div>
+          <div class="subhead">Lopende incidenten</div>
+          <div id="incident-list" class="table-wrap"></div>
+        </section>
+
+        <section class="panel map-panel" data-panel="kaart">
+          <div class="panel-head">
+            <h2>Kaart Nederland</h2>
+            <div class="layer-toggles">
+              <label><input type="checkbox" id="layer-verkeer" checked /> Verkeer</label>
+              <label><input type="checkbox" id="layer-posten" checked /> Posten</label>
+              <label><input type="checkbox" id="layer-ziekenhuizen" checked /> Ziekenhuizen</label>
+            </div>
+          </div>
+          <div id="map-root" class="map-root" aria-label="Kaart van Nederland met eenheden en incidenten"></div>
+          <div class="map-legend" id="map-legend"></div>
+        </section>
+
+        <section class="panel dispatch-panel" data-panel="uitgifte">
+          <div class="panel-head">
+            <h2>Intake en uitgifte</h2>
+            <span id="selected-label" class="muted">Geen melding gekozen</span>
+          </div>
+          <div id="dispatch-root" class="dispatch-root"></div>
+        </section>
+      </main>
+
+      <section class="units-panel" data-panel="eenheden">
+        <div class="panel-head">
+          <h2>Eenheden</h2>
+          <span class="muted">Ambulance, en ter plaatse ook brandweer of politie</span>
+        </div>
+        <div id="unit-board" class="unit-board"></div>
+      </section>
+
+      <footer class="statusbar">
+        <div id="log-line" class="log-line">Dienst nog niet gestart.</div>
+        <div id="clock" class="clock">--:--:--</div>
+      </footer>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/sim.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
